@@ -1,118 +1,143 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="vi">
 <head>
-    <!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-6KB0S7X7TV"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-
-  gtag('config', 'G-6KB0S7X7TV');
-</script>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>IU Room Availability Checker</title>
-    <link rel="stylesheet" href="assets/styles.css"> <!-- Load CSS -->
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Tìm phòng học còn trống tại Trường Đại học Quốc tế - ĐHQG TP.HCM (HCMIU) theo thứ và tiết học.">
+  <meta name="theme-color" content="#2e3f81">
+  <title>Tìm Phòng Trống HCMIU</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%232e3f81'/%3E%3Ctext x='50' y='66' font-size='52' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'%3EIU%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="assets/styles.css">
 </head>
 <body>
-    <h1 style="color: #2e3f81; ">Check Available Rooms</h1>
+  <div class="bg" aria-hidden="true"></div>
 
-
-
-    <form id="roomForm">
-        <!-- Chọn Thứ -->
-        <div class="form-group">
-            <label for="day">Chọn Thứ:</label>
-            <select id="day">
-                <option value="Hai">Hai</option>
-                <option value="Ba">Ba</option>
-                <option value="Tư">Tư</option>
-                <option value="Năm">Năm</option>
-                <option value="Sáu">Sáu</option>
-                <option value="Bảy">Bảy</option>
-            </select>
+  <header class="topbar">
+    <div class="wrap topbar-in">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">IU</div>
+        <div>
+          <h1>Tìm Phòng Trống <span>HCMIU</span></h1>
+          <p>Phòng tự học · họp nhóm · nghỉ trưa · sinh hoạt CLB</p>
         </div>
-
-        <!-- Nhập Tiết  -->
-        <div class="form-group">
-            <label >Chọn Tiết Cần Trống:</label>
-            <div class="checkbox-group">
-                <!-- Left Column: Tiết 1-5 -->
-                <div class="checkbox-column">
-                    <label><input type="checkbox" name="period" value="1"> Tiết 1</label>
-                    <label><input type="checkbox" name="period" value="2"> Tiết 2</label>
-                    <label><input type="checkbox" name="period" value="3"> Tiết 3</label>
-                    <label><input type="checkbox" name="period" value="4"> Tiết 4</label>
-                    <label><input type="checkbox" name="period" value="5"> Tiết 5</label>
-                    <label><input type="checkbox" name="period" value="6"> Tiết 6</label>
-                </div>
-            
-                <!-- Right Column: Tiết 6-10 -->
-                <div class="checkbox-column">
-
-                    <label><input type="checkbox" name="period" value="7"> Tiết 7</label>
-                    <label><input type="checkbox" name="period" value="8"> Tiết 8</label>
-                    <label><input type="checkbox" name="period" value="9"> Tiết 9</label>
-                    <label><input type="checkbox" name="period" value="10"> Tiết 10</label>
-                    <br />
-                    
-                </div>
-            </div>
-            
-        </div>
-
-        <!-- Button -->
-        <button type="submit">
-            Tìm phòng trống🔎
-            <div class="arrow-wrapper">
-                <div class="arrow"></div>
-            </div>
+      </div>
+      <div class="top-actions">
+        <div class="clock" id="clock" title="Giờ Việt Nam"></div>
+        <button class="icon-btn" id="themeBtn" type="button" aria-label="Đổi giao diện sáng/tối" title="Sáng / tối">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>
         </button>
-    </form>
+      </div>
+    </div>
+  </header>
 
-    <h2 style="color: #2e3f81;">Available Rooms:</h2>
-    <em><font size="2"> Click để xem chi tiết sử dụng phòng</font></em>
-    <ul id="result"></ul>
+  <main class="wrap">
+    <section class="panel controls" aria-label="Điều kiện tìm phòng">
+      <div class="control-row">
+        <div class="control-block grow">
+          <div class="label-row">
+            <span class="label" id="dayLabel">Thứ</span>
+            <label class="date-wrap">
+              <span class="sr-only">Ngày tra cứu</span>
+              <input type="date" id="dateInput">
+            </label>
+          </div>
+          <div class="pill-row" id="dayPills" role="group" aria-labelledby="dayLabel"></div>
+        </div>
+      </div>
 
-    <!-- Room Usage (Displays on Click) -->
-    <div id="roomUsage"></div>
+      <div class="control-row">
+        <div class="control-block grow">
+          <div class="label-row">
+            <span class="label" id="periodLabel">Tiết cần trống</span>
+            <span class="hint">Bấm chọn nhiều tiết · Shift + bấm để chọn một dải</span>
+          </div>
+          <div class="period-grid" id="periodGrid" role="group" aria-labelledby="periodLabel"></div>
+          <div class="preset-row">
+            <button type="button" class="chip-btn primary" id="nowBtn">Ngay bây giờ</button>
+            <button type="button" class="chip-btn" id="nextBtn">Tiết tiếp theo</button>
+            <button type="button" class="chip-btn" data-preset="1,2,3">Sáng sớm · 1–3</button>
+            <button type="button" class="chip-btn" data-preset="4,5,6">Cuối sáng · 4–6</button>
+            <button type="button" class="chip-btn" data-preset="7,8,9,10">Chiều · 7–10</button>
+            <button type="button" class="chip-btn ghost" id="clearBtn">Xóa chọn</button>
+          </div>
+        </div>
+      </div>
 
-    <em style="color: #ffff;"> 
-        <br />
-        <font size="2">  
-            Note:
-        </font>
-    <b><font size="5">  
-        A1.207*:  
-    </font></b>
-    <font size="2">  
-        Phòng A1.207 có ít khả năng được vào 
-    </font></em>
-    <script src="assets/data.js"></script> <!-- Load CSV Data -->
-    <script src="assets/script.js"></script> <!-- Load JavaScript -->
-    <br />
-    
-    <em style="color: #ffff;">Dữ liệu cập nhật ngày 
-        <b>22/09/2026</b> cho <b>Sem 1 - 26-27</b></em>
-        <br />
-        <br />
-    <em style="color: #ffff;"><b>DISCLAIMER:</b> Các lớp 
-    <b style="color: #2e3f81;">IE (Intensive English)</b> không có trong database.</em>
-    <em style="color: #ffff;">Vì thế, kết quả 
-    <b style="color: #2e3f81;">có thể sai,</b> vui lòng lưu ý khi sử dụng.</em>
-    <br />
-    <br />
+      <div class="control-row filters">
+        <label class="search grow">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input type="search" id="searchInput" placeholder="Tìm phòng… ví dụ A1.4, C.41" autocomplete="off">
+        </label>
+        <div class="pill-row" id="buildingPills" role="group" aria-label="Lọc theo tòa"></div>
+      </div>
 
- 
-    <em style="color: #ffff;"><a href="https://github.com/interestinglis/interestinglis.github.io/blob/main/README.md" target="_blank"><b style="color: #2e3f81;">🔗Tìm phòng trống Đại Học Quốc Tế</b></a>, By 
-        <a href="https://www.facebook.com/nimdat" target="_blank"><b style="color: #2e3f81;">🔗DatNim</b></a>.
+      <div class="control-row toggles">
+        <label class="switch-wrap">
+          <input type="checkbox" id="openOnly">
+          <span class="switch" aria-hidden="true"></span>
+          Chỉ phòng chắc đã mở cửa
+        </label>
+        <label class="switch-wrap">
+          <input type="checkbox" id="favOnly">
+          <span class="switch" aria-hidden="true"></span>
+          Chỉ phòng yêu thích
+        </label>
+        <label class="switch-wrap" title="Bật: chỉ tính các lớp có lịch học đúng ngày đã chọn. Tắt: tính toàn bộ học kỳ như bản gốc.">
+          <input type="checkbox" id="dateFilter" checked>
+          <span class="switch" aria-hidden="true"></span>
+          Lọc lớp theo ngày đã chọn
+        </label>
+      </div>
+    </section>
 
-    </em>
+    <section aria-label="Kết quả">
+      <div class="result-head">
+        <div>
+          <h2 id="resultTitle">Phòng trống</h2>
+          <p id="resultSummary" class="summary"></p>
+        </div>
+        <div class="result-actions">
+          <button type="button" class="chip-btn" id="copyBtn">Sao chép danh sách</button>
+          <button type="button" class="chip-btn" id="shareBtn">Chia sẻ link này</button>
+        </div>
+      </div>
+      <div id="results"></div>
+      <div id="emptyState" class="empty" hidden></div>
+    </section>
 
-    <br />
+    <section class="panel legend" aria-label="Chú thích">
+      <h2>Cách đọc kết quả</h2>
+      <ul>
+        <li><span class="badge open">Đã mở cửa</span> Phòng đã có lớp học từ tiết trước trong ngày nên cửa gần như chắc chắn đã mở. Ưu tiên chọn các phòng này.</li>
+        <li><span class="badge locked">Có thể đang khóa</span> Từ đầu ngày tới tiết bạn tra chưa có lớp nào học ở phòng này, cửa có thể vẫn khóa.</li>
+        <li><span class="badge special">Phòng đặc biệt</span> Phòng hay được trưng dụng làm hội đồng, phòng họp hoặc bảo vệ khóa luận.</li>
+      </ul>
+      <p class="note">
+        Dữ liệu thời khóa biểu Sem 1 · 2026–2027, cập nhật 22/09/2026 từ EdusoftWeb.
+        Không gồm lớp Intensive English (IE), lịch thi đột xuất và phòng do CLB/Khoa đặt riêng qua Phòng Đào tạo,
+        nên kết quả chỉ mang tính tham khảo. Phòng Lab thực hành và lớp Online/Thể dục đã được lọc bỏ ở khâu dữ liệu.
+      </p>
+    </section>
+  </main>
 
+  <footer class="wrap footer">
+    <p>
+      Dữ liệu &amp; crawler gốc của
+      <a href="https://github.com/interestinglis/interestinglis.github.io" target="_blank" rel="noopener">interestinglis</a>
+      (Datnim) · Bản giao diện này giữ nguyên backend/dữ liệu, chỉ làm lại frontend.
+    </p>
+  </footer>
+
+  <div class="modal-backdrop" id="modalBackdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <button class="icon-btn modal-close" id="modalClose" type="button" aria-label="Đóng">✕</button>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/script.js"></script>
 </body>
 </html>
-
-
