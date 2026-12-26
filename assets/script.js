@@ -329,14 +329,14 @@
   function animateCount(target) {
     var el = document.getElementById("countNum");
     if (!el) { lastCount = target; return; }
-    var from = lastCount; lastCount = target;
+    var from = lastCount; lastCount = target; if (from !== 0) from = target;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || from === target) {
       el.textContent = target; return;
     }
     var t0 = null;
     function step(ts) {
       if (!t0) t0 = ts;
-      var k = Math.min((ts - t0) / 450, 1);
+      var k = Math.min((ts - t0) / 320, 1);
       el.textContent = Math.round(from + (target - from) * (1 - Math.pow(1 - k, 3)));
       if (k < 1) requestAnimationFrame(step);
     }
@@ -374,6 +374,8 @@
 
     animateCount(rooms.length);
     if (!rooms.length) {
+      var bestEl2 = document.getElementById("bestRoom");
+      if (bestEl2) bestEl2.hidden = true;
       els.results.innerHTML = "";
       els.empty.hidden = false;
       els.empty.innerHTML = '<div class="big">' +
@@ -381,11 +383,32 @@
         "</div>" +
         (state.periods.size
           ? "Thử bỏ bớt tiết, bỏ bộ lọc tòa/yêu thích, hoặc xem tiết khác nhé."
-          : "Ví dụ: bấm “Ngay bây giờ” để tìm phòng trống tiết hiện tại.");
+          : "Ví dụ: bấm “Ngay bây giờ” để tìm phòng trống tiết hiện tại.") +
+        '<div class="empty-actions">' +
+        '<button type="button" data-empty-action="next">Tiết tiếp theo</button>' +
+        '<button type="button" data-empty-action="building">Bỏ lọc tòa</button>' +
+        '<button type="button" data-empty-action="reset">Xem tất cả</button></div>';
       return;
     }
     els.empty.hidden = true;
+    var bestEl = document.getElementById("bestRoom");
+    if (bestEl && rooms.length) {
+      var best = rooms[0];
+      bestEl.hidden = false;
+      bestEl.innerHTML = '<button type="button" class="best-room" data-room="' + esc(best.room) + '">' +
+        '<span class="best-label">' + (favs.has(best.room) ? "Yêu thích đang trống" : "Gợi ý nhanh · trống lâu nhất") + "</span>" +
+        '<span class="best-name">' + esc(best.room) + "</span>" +
+        '<span class="best-meta">Tòa ' + esc(best.building) +
+        (best.nextClass ? " · trống tới hết tiết " + best.freeUntil : " · trống tới cuối ngày") +
+        "</span></button>";
+    } else if (bestEl) { bestEl.hidden = true; }
 
+    rooms.sort(function (a, b) {
+      var fa = favs.has(a.room) ? 1 : 0, fb = favs.has(b.room) ? 1 : 0;
+      if (fb !== fa) return fb - fa;
+      if (b.freeUntil !== a.freeUntil) return b.freeUntil - a.freeUntil;
+      return roomCompare(a.room, b.room);
+    });
     var groups = {};
     rooms.forEach(function (r) { (groups[r.building] = groups[r.building] || []).push(r); });
     var buildings = Object.keys(groups).sort(function (a, b) {
@@ -667,6 +690,33 @@
       if (target) target.click();
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
+  });
+
+  document.addEventListener("click", function (ev) {
+    var act = ev.target.closest("[data-empty-action]");
+    if (act) {
+      var a = act.dataset.emptyAction;
+      if (a === "next") { document.getElementById("nextBtn").click(); return; }
+      if (a === "building") state.building = "Tất cả";
+      if (a === "reset") { state.building = "Tất cả"; state.favOnly = false; state.query = ""; }
+      render(); return;
+    }
+    var bestBtn = ev.target.closest(".best-room");
+    if (bestBtn) openRoom(bestBtn.dataset.room);
+  });
+  document.addEventListener("keydown", function (ev) {
+    var tag = (ev.target.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "textarea" || tag === "select") return;
+    if (ev.key === "/") { ev.preventDefault(); els.search.focus(); return; }
+    if (/^[0-9]$/.test(ev.key)) {
+      var p = ev.key === "0" ? 10 : Number(ev.key);
+      if (state.periods.has(p)) state.periods.delete(p); else state.periods.add(p);
+      state.lastClickedPeriod = p;
+      render();
+    }
+  });
+  document.addEventListener("visibilitychange", function () {
+    document.documentElement.classList.toggle("tab-hidden", document.hidden);
   });
 
   /* Init */
