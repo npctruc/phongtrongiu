@@ -661,6 +661,14 @@
   tickClock();
   setInterval(function () { tickClock(); buildPeriods(); }, 30000);
 
+  document.querySelectorAll("[data-proxy]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var target = document.getElementById(btn.dataset.proxy);
+      if (target) target.click();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  });
+
   /* Init */
   smartDefault();
   applyURL();
