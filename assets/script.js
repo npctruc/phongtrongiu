@@ -14,10 +14,6 @@
     7: ["13:15", "14:05"], 8: ["14:05", "14:55"], 9: ["14:55", "15:45"],
     10: ["15:50", "16:40"]
   };
-  var SPECIAL_ROOMS = new Set([
-    "A1.109", "A2.104", "A1.207A", "A1.207B", "A1.309",
-    "A2.203", "A2.204", "A2.205", "A2.206", "A2.207A", "A2.207B"
-  ]);
   var BUILDING_ORDER = { "A1": 1, "A2": 2, "C": 3, "LA1": 4, "LA2": 5, "L": 6 };
 
   /* ---------- CSV parsing (RFC 4180-ish, quoted fields supported) ---------- */
@@ -104,12 +100,11 @@
    * schedule: mảng đã normalize. day: "Hai".."Bảy". periods: [1..10].
    * dateISO: "yyyy-mm-dd" để chỉ tính lớp diễn ra đúng ngày đó, hoặc null = toàn học kỳ.
    * Phòng ứng viên = phòng có lớp vào thứ đó trong học kỳ (như bản gốc);
-   * trạng thái bận/đã mở/lớp tiếp theo tính theo dateISO nếu có.
+   * trạng thái bận/lớp tiếp theo tính theo dateISO nếu có.
    */
   function findEmptyRooms(schedule, day, periods, dateISO) {
     periods = (periods || []).map(Number).filter(function (p) { return p >= 1 && p <= 10; });
     if (!periods.length) return [];
-    var minP = Math.min.apply(null, periods);
     var maxP = Math.max.apply(null, periods);
 
     var dayEntries = schedule.filter(function (e) { return e.day === day; });
@@ -131,31 +126,23 @@
         return periods.some(function (p) { return p >= e.start && p <= e.end; });
       });
       if (occupied) return;
-      var usedBefore = entries.some(function (e) { return e.start < minP; });
       var next = entries.filter(function (e) { return e.start > maxP; })[0] || null;
-      var special = SPECIAL_ROOMS.has(room);
       results.push({
         room: room,
         building: buildingOf(room),
         floor: floorOf(room),
-        opened: usedBefore,
-        special: special,
-        rank: (usedBefore ? 0 : 2) + (special ? 1 : 0),
         nextClass: next ? { start: next.start, end: next.end, subject: next.subject } : null,
         freeUntil: next ? next.start - 1 : 10,
         entries: entries
       });
     });
 
-    results.sort(function (a, b) {
-      if (a.rank !== b.rank) return a.rank - b.rank;
-      return roomCompare(a.room, b.room);
-    });
+    results.sort(function (a, b) { return roomCompare(a.room, b.room); });
     return results;
   }
 
   var api = {
-    DAYS: DAYS, PERIOD_TIMES: PERIOD_TIMES, SPECIAL_ROOMS: SPECIAL_ROOMS,
+    DAYS: DAYS, PERIOD_TIMES: PERIOD_TIMES,
     parseCSV: parseCSV, parseDateRange: parseDateRange, normalize: normalize,
     buildingOf: buildingOf, floorOf: floorOf, findEmptyRooms: findEmptyRooms
   };
@@ -169,7 +156,7 @@
     clock: $("clock"), themeBtn: $("themeBtn"), dateInput: $("dateInput"),
     dayPills: $("dayPills"), periodGrid: $("periodGrid"),
     search: $("searchInput"), buildingPills: $("buildingPills"),
-    openOnly: $("openOnly"), favOnly: $("favOnly"), dateFilter: $("dateFilter"),
+    favOnly: $("favOnly"), dateFilter: $("dateFilter"),
     resultTitle: $("resultTitle"), resultSummary: $("resultSummary"),
     results: $("results"), empty: $("emptyState"),
     copyBtn: $("copyBtn"), shareBtn: $("shareBtn"),
@@ -242,7 +229,6 @@
     periods: new Set(),
     building: "Tất cả",
     query: "",
-    openOnly: false,
     favOnly: false,
     dateFilter: true,
     lastClickedPeriod: null
@@ -277,7 +263,6 @@
     }
     if (q.get("b")) state.building = q.get("b");
     if (q.get("q")) state.query = q.get("q");
-    state.openOnly = q.get("open") === "1";
     state.dateFilter = q.get("df") !== "0";
     return true;
   }
@@ -287,7 +272,6 @@
     if (state.periods.size) q.set("p", Array.from(state.periods).sort(function (a, b) { return a - b; }).join(","));
     if (state.building !== "Tất cả") q.set("b", state.building);
     if (state.query) q.set("q", state.query);
-    if (state.openOnly) q.set("open", "1");
     if (!state.dateFilter) q.set("df", "0");
     history.replaceState(null, "", location.pathname + "?" + q.toString());
   }
@@ -344,7 +328,6 @@
   function render() {
     els.dateInput.value = state.dateISO;
     els.search.value = state.query;
-    els.openOnly.checked = state.openOnly;
     els.favOnly.checked = state.favOnly;
     els.dateFilter.checked = state.dateFilter;
     buildDayPills();
@@ -357,7 +340,6 @@
 
     var rooms = all.filter(function (r) {
       if (state.building !== "Tất cả" && r.building !== state.building) return false;
-      if (state.openOnly && !r.opened) return false;
       if (state.favOnly && !favs.has(r.room)) return false;
       if (state.query && r.room.toLowerCase().indexOf(state.query.toLowerCase()) === -1) return false;
       return true;
@@ -367,10 +349,8 @@
     els.resultTitle.textContent = state.periods.size
       ? "Phòng trống thứ " + state.day + " · " + periodLabel()
       : "Chọn tiết để tìm phòng";
-    var openedCount = rooms.filter(function (r) { return r.opened && !r.special; }).length;
     els.resultSummary.innerHTML = state.periods.size
       ? "<b>" + rooms.length + " phòng</b> trống" +
-        (openedCount ? " · <b>" + openedCount + "</b> phòng chắc đã mở cửa" : "") +
         " · " + (state.dateFilter ? "ngày " + dateLabel(state.dateISO) : "toàn học kỳ") +
         " · bấm vào phòng để xem lịch cả tuần"
       : "Chọn ít nhất một tiết ở trên, kết quả hiện ngay không cần bấm tìm.";
@@ -382,7 +362,7 @@
         (state.periods.size ? "Không còn phòng nào khớp điều kiện" : "Chưa chọn tiết nào") +
         "</div>" +
         (state.periods.size
-          ? "Thử bỏ bớt tiết, tắt bộ lọc “chắc đã mở cửa”, hoặc xem tiết khác nhé."
+          ? "Thử bỏ bớt tiết, bỏ bộ lọc tòa/yêu thích, hoặc xem tiết khác nhé."
           : "Ví dụ: bấm “Ngay bây giờ” để tìm phòng trống tiết hiện tại.");
       return;
     }
@@ -395,9 +375,6 @@
     });
     els.results.innerHTML = buildings.map(function (b) {
       var cards = groups[b].map(function (r, i) {
-        var badges = '<span class="badge ' + (r.opened ? "open" : "locked") + '">' +
-          (r.opened ? "Đã mở cửa" : "Có thể đang khóa") + "</span>" +
-          (r.special ? '<span class="badge special">Phòng đặc biệt</span>' : "");
         var nextText = r.nextClass
           ? "Trống tới hết tiết <b>" + r.freeUntil + "</b> · lớp sau tiết " +
             r.nextClass.start + (r.nextClass.subject ? " (" + esc(r.nextClass.subject) + ")" : "")
@@ -410,7 +387,6 @@
           '<div class="room-name">' + esc(r.room) + "</div>" +
           '<div class="room-meta">Tòa ' + esc(r.building) +
           (r.floor ? " · tầng " + r.floor : "") + "</div>" +
-          '<div class="badges">' + badges + "</div>" +
           '<div class="room-next">' + nextText + "</div></div>";
       }).join("");
       return '<h3 class="building-title">Tòa ' + esc(b) +
@@ -462,7 +438,6 @@
       "<h2>Phòng " + esc(room) + "</h2>" +
       '<p class="sub">Tòa ' + esc(buildingOf(room)) +
       (floorOf(room) ? " · tầng " + floorOf(room) : "") +
-      (SPECIAL_ROOMS.has(room) ? " · phòng đặc biệt (hội đồng/họp/bảo vệ khóa luận)" : "") +
       " · lịch học cả tuần theo thời khóa biểu học kỳ</p>" +
       '<div class="week-wrap"><table class="week">' + head + rows + "</table></div>" +
       '<h3 style="margin:18px 0 4px">Lớp học thứ ' + state.day + " tại phòng này</h3>" +
@@ -548,7 +523,6 @@
     state.building = btn.dataset.building;
     render();
   });
-  els.openOnly.addEventListener("change", function () { state.openOnly = els.openOnly.checked; render(); });
   els.favOnly.addEventListener("change", function () { state.favOnly = els.favOnly.checked; render(); });
   els.dateFilter.addEventListener("change", function () { state.dateFilter = els.dateFilter.checked; render(); });
 
@@ -597,9 +571,7 @@
     if (!currentRooms.length) { toast("Chưa có phòng nào để sao chép."); return; }
     var text = "Phòng trống thứ " + state.day + " " + periodLabel() +
       " (" + dateLabel(state.dateISO) + "): " +
-      currentRooms.map(function (r) {
-        return r.room + (r.opened ? "" : " (có thể khóa)") + (r.special ? " (đặc biệt)" : "");
-      }).join(", ");
+      currentRooms.map(function (r) { return r.room; }).join(", ");
     copyText(text, "Đã sao chép " + currentRooms.length + " phòng.");
   });
   els.shareBtn.addEventListener("click", function () {
