@@ -15,7 +15,6 @@
     10: ["15:50", "16:40"]
   };
   var BUILDING_ORDER = { "A1": 1, "A2": 2, "C": 3, "LA1": 4, "LA2": 5, "L": 6 };
-  var BUILDING_COLOR = { "A1": "#244a9c", "A2": "#0e7c6b", "C": "#b45a1b", "LA1": "#6b4fa1", "LA2": "#6b4fa1", "L": "#5d6a78" };
 
   /* ---------- CSV parsing (RFC 4180-ish, quoted fields supported) ---------- */
   function parseCSVLine(line) {
@@ -281,8 +280,8 @@
   function buildDayPills() {
     var todayName = dayNameOfISO(vnNow().dateISO);
     els.dayPills.innerHTML = DAYS.map(function (d) {
-      return '<button type="button" data-day="' + d + '" aria-pressed="' +
-        (state.day === d) + '" aria-label="Thứ ' + d + '">' + d +
+      return '<button type="button" class="pill" data-day="' + d + '" aria-pressed="' +
+        (state.day === d) + '">Thứ ' + d +
         (d === todayName ? '<span class="today-dot" title="Hôm nay"></span>' : "") + "</button>";
     }).join("");
   }
@@ -307,7 +306,7 @@
     );
     if (buildings.indexOf(state.building) === -1) state.building = "Tất cả";
     els.buildingPills.innerHTML = buildings.map(function (b) {
-      return '<button type="button" data-building="' + esc(b) +
+      return '<button type="button" class="pill" data-building="' + esc(b) +
         '" aria-pressed="' + (state.building === b) + '">' + esc(b) + "</button>";
     }).join("");
   }
@@ -365,12 +364,12 @@
     currentRooms = rooms;
 
     els.resultTitle.textContent = state.periods.size
-      ? "Phòng trống thứ " + state.day + ", " + periodLabel()
+      ? "Phòng trống thứ " + state.day + " · " + periodLabel()
       : "Chọn tiết để tìm phòng";
     els.resultSummary.innerHTML = state.periods.size
-      ? '<b><span id="countNum">0</span> phòng trống</b>, ' +
-        (state.dateFilter ? "ngày " + dateLabel(state.dateISO) : "tính toàn học kỳ") +
-        ". Bấm vào một phòng để xem lịch cả tuần."
+      ? '<b><span id="countNum">0</span> phòng</b> trống' +
+        " · " + (state.dateFilter ? "ngày " + dateLabel(state.dateISO) : "toàn học kỳ") +
+        " · bấm vào phòng để xem lịch cả tuần"
       : "Chọn ít nhất một tiết ở trên, kết quả hiện ngay không cần bấm tìm.";
 
     animateCount(rooms.length);
@@ -393,7 +392,7 @@
       return (BUILDING_ORDER[a] || 99) - (BUILDING_ORDER[b] || 99);
     });
     els.results.innerHTML = buildings.map(function (b) {
-      var rows = groups[b].map(function (r) {
+      var cards = groups[b].map(function (r, i) {
         var occ = {};
         (r.entries || []).forEach(function (e) {
           for (var q = e.start; q <= e.end; q++) occ[q] = true;
@@ -403,27 +402,23 @@
             return '<i class="' + (occ[q] ? "busy" : "free") +
               (state.periods.has(q) ? " sel" : "") + '"></i>';
           }).join("") + "</span>";
-        var freeText = r.nextClass
-          ? "Trống tới hết tiết <b>" + r.freeUntil + "</b>"
-          : "Trống tới <b>cuối ngày</b>";
         var nextText = r.nextClass
-          ? "Lớp sau tiết " + r.nextClass.start +
-            (r.nextClass.subject ? ": " + esc(r.nextClass.subject) : "")
-          : "Không còn lớp nào sau đó";
-        return '<div class="room-row" role="button" tabindex="0" data-room="' + esc(r.room) +
-          '" style="--bcolor:' + (BUILDING_COLOR[r.building] || "#5d6a78") +
-          '" aria-label="Phòng ' + esc(r.room) + ', xem lịch cả tuần">' +
-          '<div class="room-name">' + esc(r.room) + "</div>" +
-          '<div class="room-floor">' + (r.floor ? "Tầng " + r.floor : "") + "</div>" +
-          '<div class="room-free">' + freeText + "</div>" +
-          '<div class="room-next">' + nextText + timeline + "</div>" +
+          ? "Trống tới hết tiết <b>" + r.freeUntil + "</b> · lớp sau tiết " +
+            r.nextClass.start + (r.nextClass.subject ? " (" + esc(r.nextClass.subject) + ")" : "")
+          : "Trống tới <b>cuối ngày</b> · không còn lớp nào sau đó";
+        return '<div class="room-card" role="button" tabindex="0" data-room="' + esc(r.room) +
+          '" style="animation-delay:' + Math.min(i * 35, 350) + 'ms">' +
           '<button type="button" class="fav-btn" data-fav="' + esc(r.room) +
           '" aria-pressed="' + favs.has(r.room) + '" aria-label="Yêu thích phòng ' + esc(r.room) +
-          '" title="Yêu thích">' + (favs.has(r.room) ? "★" : "☆") + "</button></div>";
+          '" title="Yêu thích">' + (favs.has(r.room) ? "★" : "☆") + "</button>" +
+          '<div class="room-name">' + esc(r.room) + "</div>" +
+          '<div class="room-meta">Tòa ' + esc(r.building) +
+          (r.floor ? " · tầng " + r.floor : "") + "</div>" +
+          '<div class="room-next">' + nextText + timeline + "</div></div>";
       }).join("");
-      return '<h3 class="building-title" style="--bcolor:' + (BUILDING_COLOR[b] || "#5d6a78") +
-        '"><span class="building-name">Tòa ' + esc(b) + "</span>" +
-        ' <span class="count">' + groups[b].length + " phòng</span></h3>" + rows;
+      return '<h3 class="building-title">Tòa ' + esc(b) +
+        ' <span class="count">' + groups[b].length + " phòng</span></h3>" +
+        '<div class="room-grid">' + cards + "</div>";
     }).join("");
   }
 
@@ -644,7 +639,6 @@
   /* Theme + clock */
   function setTheme(t) {
     document.documentElement.dataset.theme = t;
-    els.themeBtn.textContent = t === "dark" ? "Sáng" : "Tối";
     try { localStorage.setItem("iu-room-theme", t); } catch (e) {}
   }
   var savedTheme = null;
@@ -656,8 +650,8 @@
   function tickClock() {
     var now = vnNow();
     var day = dayNameOfISO(now.dateISO);
-    els.clock.textContent = (day ? "Thứ " + day : "Chủ nhật") + " " +
-      dateLabel(now.dateISO) + ", " + now.timeText + " giờ Việt Nam";
+    els.clock.innerHTML = "<b>" + now.timeText + "</b> · " +
+      (day ? "Thứ " + day : "Chủ nhật") + " " + dateLabel(now.dateISO);
     var bar = document.getElementById("dayProgress");
     if (bar) {
       var pct = Math.max(0, Math.min(100, (now.minutes - 480) / (1000 - 480) * 100));
