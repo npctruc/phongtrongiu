@@ -15,6 +15,7 @@
     10: ["15:50", "16:40"]
   };
   var BUILDING_ORDER = { "A1": 1, "A2": 2, "C": 3, "LA1": 4, "LA2": 5, "L": 6 };
+  var BUILDING_COLOR = { "A1": "#244a9c", "A2": "#0e7c6b", "C": "#b45a1b", "LA1": "#6b4fa1", "LA2": "#6b4fa1", "L": "#5d6a78" };
 
   /* ---------- CSV parsing (RFC 4180-ish, quoted fields supported) ---------- */
   function parseCSVLine(line) {
@@ -325,6 +326,23 @@
   }
 
   var currentRooms = [];
+  var lastCount = 0;
+  function animateCount(target) {
+    var el = document.getElementById("countNum");
+    if (!el) { lastCount = target; return; }
+    var from = lastCount; lastCount = target;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || from === target) {
+      el.textContent = target; return;
+    }
+    var t0 = null;
+    function step(ts) {
+      if (!t0) t0 = ts;
+      var k = Math.min((ts - t0) / 450, 1);
+      el.textContent = Math.round(from + (target - from) * (1 - Math.pow(1 - k, 3)));
+      if (k < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
   function render() {
     els.dateInput.value = state.dateISO;
     els.search.value = state.query;
@@ -350,11 +368,12 @@
       ? "Phòng trống thứ " + state.day + ", " + periodLabel()
       : "Chọn tiết để tìm phòng";
     els.resultSummary.innerHTML = state.periods.size
-      ? "<b>" + rooms.length + " phòng trống</b>, " +
+      ? '<b><span id="countNum">0</span> phòng trống</b>, ' +
         (state.dateFilter ? "ngày " + dateLabel(state.dateISO) : "tính toàn học kỳ") +
         ". Bấm vào một phòng để xem lịch cả tuần."
       : "Chọn ít nhất một tiết ở trên, kết quả hiện ngay không cần bấm tìm.";
 
+    animateCount(rooms.length);
     if (!rooms.length) {
       els.results.innerHTML = "";
       els.empty.hidden = false;
@@ -375,6 +394,15 @@
     });
     els.results.innerHTML = buildings.map(function (b) {
       var rows = groups[b].map(function (r) {
+        var occ = {};
+        (r.entries || []).forEach(function (e) {
+          for (var q = e.start; q <= e.end; q++) occ[q] = true;
+        });
+        var timeline = '<span class="timeline" aria-hidden="true">' +
+          [1,2,3,4,5,6,7,8,9,10].map(function (q) {
+            return '<i class="' + (occ[q] ? "busy" : "free") +
+              (state.periods.has(q) ? " sel" : "") + '"></i>';
+          }).join("") + "</span>";
         var freeText = r.nextClass
           ? "Trống tới hết tiết <b>" + r.freeUntil + "</b>"
           : "Trống tới <b>cuối ngày</b>";
@@ -383,16 +411,18 @@
             (r.nextClass.subject ? ": " + esc(r.nextClass.subject) : "")
           : "Không còn lớp nào sau đó";
         return '<div class="room-row" role="button" tabindex="0" data-room="' + esc(r.room) +
+          '" style="--bcolor:' + (BUILDING_COLOR[r.building] || "#5d6a78") +
           '" aria-label="Phòng ' + esc(r.room) + ', xem lịch cả tuần">' +
           '<div class="room-name">' + esc(r.room) + "</div>" +
           '<div class="room-floor">' + (r.floor ? "Tầng " + r.floor : "") + "</div>" +
           '<div class="room-free">' + freeText + "</div>" +
-          '<div class="room-next">' + nextText + "</div>" +
+          '<div class="room-next">' + nextText + timeline + "</div>" +
           '<button type="button" class="fav-btn" data-fav="' + esc(r.room) +
           '" aria-pressed="' + favs.has(r.room) + '" aria-label="Yêu thích phòng ' + esc(r.room) +
           '" title="Yêu thích">' + (favs.has(r.room) ? "★" : "☆") + "</button></div>";
       }).join("");
-      return '<h3 class="building-title">Tòa ' + esc(b) +
+      return '<h3 class="building-title" style="--bcolor:' + (BUILDING_COLOR[b] || "#5d6a78") +
+        '"><span class="building-name">Tòa ' + esc(b) + "</span>" +
         ' <span class="count">' + groups[b].length + " phòng</span></h3>" + rows;
     }).join("");
   }
@@ -472,7 +502,31 @@
     state.day = dayNameOfISO(iso);
     render();
   });
+  var dragStart = null, dragged = false;
+  els.periodGrid.addEventListener("pointerdown", function (ev) {
+    var btn = ev.target.closest("[data-period]");
+    if (!btn || ev.shiftKey) return;
+    dragStart = Number(btn.dataset.period); dragged = false;
+  });
+  els.periodGrid.addEventListener("pointerover", function (ev) {
+    if (dragStart === null || !(ev.buttons & 1)) return;
+    var btn = ev.target.closest("[data-period]");
+    if (!btn) return;
+    var p = Number(btn.dataset.period);
+    if (p === dragStart && !dragged) return;
+    dragged = true;
+    var a = Math.min(dragStart, p), b = Math.max(dragStart, p);
+    state.periods = new Set();
+    for (var i = a; i <= b; i++) state.periods.add(i);
+    state.lastClickedPeriod = p;
+    render();
+  });
+  document.addEventListener("pointerup", function () {
+    if (dragged) setTimeout(function () { dragged = false; }, 50);
+    dragStart = null;
+  });
   els.periodGrid.addEventListener("click", function (ev) {
+    if (dragged) return;
     var btn = ev.target.closest("[data-period]");
     if (!btn) return;
     var p = Number(btn.dataset.period);
@@ -535,6 +589,8 @@
       if (favs.has(room)) favs.delete(room); else favs.add(room);
       try { localStorage.setItem("iu-room-favs", JSON.stringify(Array.from(favs))); } catch (e) {}
       render();
+      var nb = els.results.querySelector('[data-fav="' + room + '"]');
+      if (nb) nb.classList.add("pop");
       return;
     }
     var card = ev.target.closest("[data-room]");
@@ -602,6 +658,11 @@
     var day = dayNameOfISO(now.dateISO);
     els.clock.textContent = (day ? "Thứ " + day : "Chủ nhật") + " " +
       dateLabel(now.dateISO) + ", " + now.timeText + " giờ Việt Nam";
+    var bar = document.getElementById("dayProgress");
+    if (bar) {
+      var pct = Math.max(0, Math.min(100, (now.minutes - 480) / (1000 - 480) * 100));
+      bar.style.width = pct + "%";
+    }
   }
   tickClock();
   setInterval(function () { tickClock(); buildPeriods(); }, 30000);
